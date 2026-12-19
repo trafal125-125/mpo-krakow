@@ -1,0 +1,10 @@
+{
+  "domain": "mpo_krakow",
+  "name": "MPO Kraków Harmonogram",
+  "codeowners": [],
+  "dependencies": [],
+  "documentation": "https://mpo.krakow.pl",
+  "iot_class": "cloud_polling",
+  "requirements": [],
+  "version": "1.0.0"
+}
