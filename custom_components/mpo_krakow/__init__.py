@@ -1,32 +1,16 @@
-import voluptuous as vol
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
-import homeassistant.helpers.config_validation as cv
-from homeassistant.helpers.discovery import async_load_platform
-from homeassistant.helpers.typing import ConfigType
 
-DOMAIN = "mpo_krakow"
+PLATFORMS: list[Platform] = [Platform.SENSOR]
 
-CONF_STREET = "street"
-CONF_HOUSE_NUMBER = "house_number"
 
-CONFIG_SCHEMA = vol.Schema(
-    {
-        DOMAIN: vol.Schema(
-            {
-                vol.Required(CONF_STREET): cv.string,
-                vol.Required(CONF_HOUSE_NUMBER): cv.string,
-            }
-        )
-    },
-    extra=vol.ALLOW_EXTRA,
-)
-
-async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    if DOMAIN not in config:
-        return True
-
-    conf = config[DOMAIN]
-    hass.async_create_task(
-        async_load_platform(hass, "sensor", DOMAIN, conf, config)
-    )
+async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """Konfiguracja integracji MPO Kraków na podstawie wpisu z UI."""
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
+
+
+async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """Usunięcie / przeładowanie wpisu integracji."""
+    return await hass.config_entries.async_unload_entry_platforms(entry, PLATFORMS)
