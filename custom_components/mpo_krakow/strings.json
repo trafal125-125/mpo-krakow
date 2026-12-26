@@ -1,0 +1,21 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Harmonogram MPO Kraków",
+        "description": "Podaj adres nieruchomości w Krakowie, dla której chcesz pobierać harmonogram wywozu odpadów.",
+        "data": {
+          "street": "Ulica (bez przedrostka ul.)",
+          "house_number": "Numer budynku"
+        }
+      }
+    },
+    "error": {
+      "address_not_found": "Nie znaleziono podanego adresu w bazie MPO Kraków.",
+      "cannot_connect": "Nie udało się połączyć z serwerem MPO Kraków. Spróbuj ponownie."
+    },
+    "abort": {
+      "already_configured": "Ten adres jest już skonfigurowany."
+    }
+  }
+}
