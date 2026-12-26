@@ -1,65 +1,58 @@
-from datetime import datetime, timedelta
+from datetime import datetime
 import logging
 
 from homeassistant.components.sensor import SensorEntity
+from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
-from homeassistant.helpers.typing import ConfigType, DiscoveryInfoType
 from homeassistant.helpers.update_coordinator import (
     CoordinatorEntity,
     DataUpdateCoordinator,
     UpdateFailed,
 )
 
-from . import CONF_HOUSE_NUMBER, CONF_STREET
+from .config_flow import find_exact_property_id
+from .const import (
+    API_URL,
+    CONF_HOUSE_NUMBER,
+    CONF_PROPERTY_ID,
+    CONF_STREET,
+    FRAKCJE_MAP,
+    SCAN_INTERVAL,
+)
 
 _LOGGER = logging.getLogger(__name__)
-SCAN_INTERVAL = timedelta(hours=6)
-
-API_URL = "https://harmonogram.mpo.krakow.pl/api.php"
-
-# Mapowanie kluczy z JSON-a MPO na czytelne nazwy i ikony w Home Assistant
-FRAKCJE_MAP = {
-    "f_black": {"name": "Zmieszane", "icon": "mdi:trash-can"},
-    "f_yellow": {"name": "Metale i tworzywa sztuczne", "icon": "mdi:recycle"},
-    "f_blue": {"name": "Papier", "icon": "mdi:newspaper"},
-    "f_green": {"name": "Szkło", "icon": "mdi:bottle-wine"},
-    "f_brown": {"name": "Bio", "icon": "mdi:leaf"},
-    "f_garden": {"name": "Zielone (worek)", "icon": "mdi:grass"},
-    "f_barrel": {"name": "Odpady kuchenne (beczka)", "icon": "mdi:bucket"},
-}
 
 
-async def async_setup_platform(
+async def async_setup_entry(
     hass: HomeAssistant,
-    config: ConfigType,
+    entry: ConfigEntry,
     async_add_entities: AddEntitiesCallback,
-    discovery_info: DiscoveryInfoType | None = None,
 ) -> None:
-    if discovery_info is None:
-        return
-
-    street = discovery_info[CONF_STREET].strip()
-    house_number = discovery_info[CONF_HOUSE_NUMBER].strip()
+    """Tworzenie sensorów na podstawie ConfigEntry."""
+    street = entry.data[CONF_STREET]
+    house_number = entry.data[CONF_HOUSE_NUMBER]
+    saved_property_id = entry.data.get(CONF_PROPERTY_ID)
     session = async_get_clientsession(hass)
 
     async def async_update_data():
         try:
-            # 1. Wyszukanie punktu odbioru
-            search_query = f"{street} {house_number}"
-            params_search = {"action": "search", "q": search_query}
-            async with session.get(API_URL, params=params_search, timeout=15) as resp:
-                resp.raise_for_status()
-                search_data = await resp.json(content_type=None)
+            property_id = saved_property_id
 
-            property_id = find_exact_property_id(search_data, house_number)
+            # Zabezpieczenie na wypadek braku zapisanego ID
             if not property_id:
-                raise UpdateFailed(
-                    f"Nie znaleziono dokładnego adresu dla: {street} {house_number}"
-                )
+                params_search = {"action": "search", "q": f"{street} {house_number}"}
+                async with session.get(API_URL, params=params_search, timeout=15) as resp:
+                    resp.raise_for_status()
+                    search_data = await resp.json(content_type=None)
 
-            # 2. Pobranie harmonogramu dla znalezionego property_id
+                property_id = find_exact_property_id(search_data, house_number)
+                if not property_id:
+                    raise UpdateFailed(
+                        f"Nie znaleziono adresu: {street} {house_number}"
+                    )
+
             params_schedule = {"action": "schedule", "property_id": property_id}
             async with session.get(API_URL, params=params_schedule, timeout=15) as resp:
                 resp.raise_for_status()
@@ -78,30 +71,13 @@ async def async_setup_platform(
         update_interval=SCAN_INTERVAL,
     )
 
-    await coordinator.async_refresh()
+    await coordinator.async_config_entry_first_refresh()
 
     entities = [
         MpoWasteSensor(coordinator, key, meta, street, house_number)
         for key, meta in FRAKCJE_MAP.items()
     ]
-    async_add_entities(entities, True)
-
-
-def find_exact_property_id(search_data: list, house_number: str) -> int | None:
-    """Dopasowuje dokładny numer domu (np. rozróżnia '85' od '85 a' i '85 e')."""
-    if not isinstance(search_data, list):
-        return None
-
-    target_num = house_number.lower().replace(" ", "")
-    for item in search_data:
-        item_num = str(item.get("house_number", "")).lower().replace(" ", "")
-        if item_num == target_num:
-            return item.get("id")
-
-    # Fallback: jeśli nie ma idealnego dopasowania, weź pierwszy wynik
-    if len(search_data) > 0:
-        return search_data[0].get("id")
-    return None
+    async_add_entities(entities)
 
 
 def parse_mpo_data(raw_data: dict) -> dict[str, dict | None]:
