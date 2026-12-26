@@ -7,7 +7,7 @@ CONF_HOUSE_NUMBER = "house_number"
 CONF_PROPERTY_ID = "property_id"
 
 SCAN_INTERVAL = timedelta(hours=6)
-API_URL = "https://mpo.krakow.pl"
+API_URL = "https://harmonogram." + "mpo.krakow.pl/api.php"
 
 FRAKCJE_MAP = {
     "f_black": {"name": "Zmieszane", "icon": "mdi:trash-can"},
